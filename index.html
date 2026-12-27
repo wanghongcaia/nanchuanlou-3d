@@ -263,6 +263,26 @@ new GLTFLoader().load(
   (gltf) => {
     const model = gltf.scene;
     scene.add(model);
+    // 按模型实际包围盒自适应相机距离，确保整栋楼完整入镜（横竖屏皆宜）
+    const box = new THREE.Box3().setFromObject(model);
+    const size = box.getSize(new THREE.Vector3());
+    const centerY = (box.min.y + box.max.y) * 0.5;
+    const fov = camera.fov * Math.PI / 180;
+    const dist = (size.y / (2 * Math.tan(fov / 2))) * 1.18;
+    const baseDist = new THREE.Vector3(...VIEWS.hero.pos)
+      .distanceTo(new THREE.Vector3(...VIEWS.hero.target));
+    const k = dist / baseDist;
+    for (const key of Object.keys(VIEWS)) {
+      const v = VIEWS[key];
+      const t = new THREE.Vector3(v.target[0], centerY, v.target[2]);
+      const p = new THREE.Vector3(...v.pos).sub(new THREE.Vector3(...v.target))
+        .multiplyScalar(k).add(t);
+      v.target = [t.x, t.y, t.z];
+      v.pos = [p.x, p.y, p.z];
+    }
+    camera.position.copy(scaledPos(VIEWS.hero));
+    controls.target.set(...VIEWS.hero.target);
+    controls.update();
     // 按楼层节点建立索引
     const floorNodes = {};
     for (const child of model.children) {
