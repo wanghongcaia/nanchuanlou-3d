@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#101824">
+<meta name="description" content="沧州南川楼三维模型 · 手机可旋转缩放查看">
+<title>沧州 · 南川楼 | 3D 模型</title>
+<script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
+<style>
+  :root {
+    --bg-top: #0c1420;
+    --bg-bottom: #1d2c3e;
+    --panel: rgba(14, 22, 34, 0.78);
+    --border: rgba(255, 255, 255, 0.14);
+    --text: #f2f5fa;
+    --muted: #a7b6ca;
+    --accent: #e0b35a;
+    --accent-dim: rgba(224, 179, 90, 0.18);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+    background: linear-gradient(180deg, var(--bg-top), var(--bg-bottom));
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Helvetica Neue", sans-serif;
+    touch-action: none;
+  }
+  #canvas-wrap { position: fixed; inset: 0; }
+  canvas { display: block; width: 100%; height: 100%; }
+
+  .topbar {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 10;
+    padding: calc(env(safe-area-inset-top, 0px) + 12px) 16px 12px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    background: linear-gradient(180deg, rgba(8, 14, 22, 0.82), rgba(8, 14, 22, 0));
+    pointer-events: none;
+  }
+  .brand { pointer-events: auto; }
+  .brand h1 {
+    margin: 0; font-size: 19px; font-weight: 600; letter-spacing: 2px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .brand h1::before {
+    content: ""; width: 4px; height: 20px; border-radius: 2px; background: var(--accent);
+  }
+  .brand p { margin: 3px 0 0 12px; font-size: 11px; color: var(--muted); letter-spacing: 0.5px; }
+  .btn-icon {
+    pointer-events: auto;
+    min-width: 40px; height: 40px; padding: 0 12px;
+    border: 1px solid var(--border); border-radius: 20px;
+    background: var(--panel); color: var(--text);
+    font-size: 13px; backdrop-filter: blur(10px);
+    cursor: pointer;
+  }
+  .btn-icon:active { transform: scale(0.95); }
+
+  #loading {
+    position: fixed; inset: 0; z-index: 30;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: linear-gradient(180deg, var(--bg-top), var(--bg-bottom));
+    transition: opacity 0.5s ease;
+  }
+  #loading.hidden { opacity: 0; pointer-events: none; }
+  .loading-title { font-size: 22px; letter-spacing: 4px; margin-bottom: 8px; }
+  .loading-sub { font-size: 12px; color: var(--muted); margin-bottom: 22px; }
+  .bar { width: 180px; height: 3px; border-radius: 2px; background: rgba(255,255,255,0.14); overflow: hidden; }
+  #bar-fill { width: 0%; height: 100%; background: var(--accent); transition: width 0.2s; }
+  #pct { font-size: 11px; color: var(--muted); margin-top: 10px; }
+
+  .dock {
+    position: fixed; left: 10px; right: 10px; z-index: 10;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 16px; backdrop-filter: blur(14px);
+    padding: 10px;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.35);
+  }
+  .row { display: flex; gap: 6px; align-items: center; }
+  .row + .row { margin-top: 8px; }
+  .scroll { overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .scroll::-webkit-scrollbar { display: none; }
+  .chip {
+    flex: 0 0 auto; min-height: 38px; padding: 0 13px;
+    border: 1px solid var(--border); border-radius: 10px;
+    background: rgba(255,255,255,0.05); color: var(--muted);
+    font-size: 12.5px; white-space: nowrap; cursor: pointer;
+  }
+  .chip.active { background: var(--accent-dim); border-color: rgba(224,179,90,0.6); color: var(--accent); }
+  .chip:active { transform: scale(0.96); }
+  .row-label {
+    flex: 0 0 auto; font-size: 11px; color: var(--muted);
+    padding-right: 4px; letter-spacing: 1px;
+  }
+  .sep { flex: 0 0 1px; height: 22px; background: var(--border); margin: 0 2px; }
+
+  .sheet {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+    max-height: 76vh; overflow-y: auto;
+    background: rgba(16, 24, 36, 0.96); backdrop-filter: blur(18px);
+    border-top: 1px solid var(--border); border-radius: 18px 18px 0 0;
+    padding: 16px 18px calc(env(safe-area-inset-bottom, 0px) + 22px);
+    transform: translateY(105%); transition: transform 0.3s ease;
+  }
+  .sheet.open { transform: translateY(0); }
+  .sheet-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .sheet-head h2 { margin: 0; font-size: 16px; letter-spacing: 1px; }
+  .sheet h3 { font-size: 13px; color: var(--accent); margin: 16px 0 6px; }
+  .sheet p, .sheet li { font-size: 13px; line-height: 1.7; color: #d4dce8; margin: 6px 0; }
+  .sheet ul { padding-left: 18px; margin: 6px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 12.5px; }
+  th, td { padding: 6px 8px; border-bottom: 1px solid rgba(255,255,255,0.08); text-align: left; }
+  th { color: var(--muted); font-weight: 500; width: 82px; white-space: nowrap; }
+  .tip { font-size: 11px; color: var(--muted); margin-top: 14px; }
+  .hint {
+    position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    z-index: 5; font-size: 12px; color: rgba(255,255,255,0.5);
+    pointer-events: none; transition: opacity 0.6s;
+  }
+  .hint.hidden { opacity: 0; }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three.module.js",
+    "three/addons/": "./vendor/addons/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="canvas-wrap"></div>
+
+<div class="topbar">
+  <div class="brand">
+    <h1>沧州 · 南川楼</h1>
+    <p>大运河畔 · 明清风貌三维展示 · 高 34.37 m</p>
+  </div>
+  <button class="btn-icon" id="btn-info" type="button">资料</button>
+</div>
+
+<div class="hint" id="hint">单指旋转 · 双指缩放</div>
+
+<div class="dock">
+  <div class="row scroll">
+    <span class="row-label">视角</span>
+    <button class="chip active" data-view="hero" type="button">全景</button>
+    <button class="chip" data-view="front" type="button">正面</button>
+    <button class="chip" data-view="aerial" type="button">俯瞰</button>
+    <span class="sep"></span>
+    <button class="chip active" id="btn-spin" type="button">自动旋转</button>
+  </div>
+  <div class="row scroll">
+    <span class="row-label">分层</span>
+    <button class="chip active" data-floor="台基与广场" type="button">台基</button>
+    <button class="chip active" data-floor="首层四出抱厦" type="button">首层</button>
+    <button class="chip active" data-floor="二层探歇山平座" type="button">二层</button>
+    <button class="chip active" data-floor="三层重檐攒尖" type="button">三层</button>
+    <button class="chip active" data-floor="鎏金宝顶" type="button">宝顶</button>
+  </div>
+</div>
+
+<div class="sheet" id="sheet">
+  <div class="sheet-head">
+    <h2>南川楼 · 史料与模型</h2>
+    <button class="btn-icon" id="btn-close" type="button">关闭</button>
+  </div>
+  <h3>历史</h3>
+  <p>位于河北省沧州市运河区，大运河东岸、南川老街南端。明嘉靖十一年（1532）冬开工，次年七月建成，由长芦盐运使郭五常主持，匾额「南川胜览」，为运司官员与盐商登眺之所；「南川楼下」运河暗泉酿沧酒而闻名，毁于清初战火。2021 年 5 月复建开工，2024 年 1 月 1 日开楼，为历史风貌展现。</p>
+  <h3>形制与尺寸</h3>
+  <table>
+    <tr><th>总高</th><td>楼体 31.8 m，含鎏金宝顶 34.37 m</td></tr>
+    <tr><th>层数</th><td>地下一层、地上三层</td></tr>
+    <tr><th>首层</th><td>四出抱厦、折转八角</td></tr>
+    <tr><th>二层</th><td>探歇山平座、环廊</td></tr>
+    <tr><th>三层</th><td>环廊重檐四角攒尖、鎏金宝顶</td></tr>
+    <tr><th>色彩</th><td>灰黑筒瓦、朱红柱格扇、青绿石青金彩画、汉白玉台基</td></tr>
+    <tr><th>面积</th><td>单体建筑面积 4793.89 ㎡</td></tr>
+  </table>
+  <h3>关于本模型</h3>
+  <p>按公开史料文字与实景照片做风貌近似还原，用 Blender 参数化脚本生成（含曲面举折瓦顶、瓦垄、角脊、斗拱彩画、匾额等），面向手机浏览器做了网格合并优化。用于展示与方案参考，非测绘级精确复刻。</p>
+  <p class="tip">操作：单指拖动旋转 · 双指捏合缩放 / 双指平移 · 用「分层」按钮逐层拆解查看。资料参考隆庆《长芦盐法志》、民国《沧县志》、沧州日报及公开实景照片。</p>
+</div>
+
+<div id="loading">
+  <div class="loading-title">南 川 楼</div>
+  <div class="loading-sub">正在载入三维模型…</div>
+  <div class="bar"><div id="bar-fill"></div></div>
+  <div id="pct">0%</div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const wrap = document.getElementById('canvas-wrap');
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+wrap.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = null; // 透出 CSS 渐变背景
+
+const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.2, 600);
+camera.position.set(38, 26, 66);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.07;
+controls.target.set(0, 13, 0);
+controls.minDistance = 20;
+controls.maxDistance = 160;
+controls.maxPolarAngle = Math.PI * 0.495;
+controls.autoRotate = true;
+controls.autoRotateSpeed = 0.55;
+
+scene.add(new THREE.HemisphereLight(0xdce9ff, 0x4a4035, 1.45));
+const sun = new THREE.DirectionalLight(0xfff4e0, 2.1);
+sun.position.set(38, 62, 34);
+scene.add(sun);
+const fill = new THREE.DirectionalLight(0xa9c8ff, 0.65);
+fill.position.set(-34, 26, -28);
+scene.add(fill);
+
+const VIEWS = {
+  hero:   { pos: [38, 26, 66], target: [0, 13, 0] },
+  front:  { pos: [0, 20, 76],  target: [0, 14, 0] },
+  aerial: { pos: [44, 54, 50], target: [0, 11, 0] },
+};
+function viewScale() {
+  const a = window.innerWidth / window.innerHeight;
+  return a < 1 ? Math.min(2.0, 1 / a) : 1;
+}
+function scaledPos(v) {
+  const t = new THREE.Vector3(...v.target);
+  const p = new THREE.Vector3(...v.pos);
+  return t.clone().add(p.sub(t).multiplyScalar(viewScale()));
+}
+camera.position.copy(scaledPos(VIEWS.hero));
+let tween = null;
+function gotoView(name) {
+  const v = VIEWS[name];
+  if (!v) return;
+  tween = {
+    fromPos: camera.position.clone(), toPos: scaledPos(v),
+    fromTgt: controls.target.clone(), toTgt: new THREE.Vector3(...v.target),
+    t: 0
+  };
+}
+
+const barFill = document.getElementById('bar-fill');
+const pctEl = document.getElementById('pct');
+const loading = document.getElementById('loading');
+const hint = document.getElementById('hint');
+
+new GLTFLoader().load(
+  './assets/nanchuanlou.glb',
+  (gltf) => {
+    const model = gltf.scene;
+    scene.add(model);
+    // 按楼层节点建立索引
+    const floorNodes = {};
+    for (const child of model.children) {
+      if (child.name.startsWith('FLOOR__')) floorNodes[child.name.slice(7)] = child;
+    }
+    document.querySelectorAll('[data-floor]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const node = floorNodes[btn.dataset.floor];
+        if (!node) return;
+        node.visible = !node.visible;
+        btn.classList.toggle('active', node.visible);
+      });
+    });
+    barFill.style.width = '100%';
+    pctEl.textContent = '100%';
+    setTimeout(() => {
+      loading.classList.add('hidden');
+      setTimeout(() => { hint.classList.add('hidden'); }, 4500);
+    }, 260);
+  },
+  (xhr) => {
+    if (xhr.lengthComputable) {
+      const p = Math.round(xhr.loaded / xhr.total * 100);
+      barFill.style.width = p + '%';
+      pctEl.textContent = p + '%';
+    }
+  },
+  (err) => {
+    console.error(err);
+    pctEl.textContent = '载入失败，请检查网络后刷新页面';
+    barFill.style.width = '0%';
+  }
+);
+
+document.querySelectorAll('[data-view]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-view]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    gotoView(btn.dataset.view);
+  });
+});
+
+const btnSpin = document.getElementById('btn-spin');
+btnSpin.addEventListener('click', () => {
+  controls.autoRotate = !controls.autoRotate;
+  btnSpin.classList.toggle('active', controls.autoRotate);
+});
+
+const sheet = document.getElementById('sheet');
+document.getElementById('btn-info').addEventListener('click', () => sheet.classList.add('open'));
+document.getElementById('btn-close').addEventListener('click', () => sheet.classList.remove('open'));
+
+controls.addEventListener('start', () => { tween = null; });
+let lastScale = viewScale();
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  const s = viewScale();
+  if (Math.abs(s - lastScale) > 0.01) {
+    camera.position.sub(controls.target).multiplyScalar(s / lastScale).add(controls.target);
+    lastScale = s;
+  }
+});
+
+function animate() {
+  requestAnimationFrame(animate);
+  if (tween) {
+    tween.t = Math.min(1, tween.t + 0.045);
+    const e = 1 - Math.pow(1 - tween.t, 3);
+    camera.position.lerpVectors(tween.fromPos, tween.toPos, e);
+    controls.target.lerpVectors(tween.fromTgt, tween.toTgt, e);
+    if (tween.t >= 1) tween = null;
+  }
+  controls.update();
+  renderer.render(scene, camera);
+}
+animate();
+</script>
+</body>
+</html>
