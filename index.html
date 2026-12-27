@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
 <meta name="theme-color" content="#101824">
 <meta name="description" content="沧州南川楼三维模型 · 手机可旋转缩放查看">
 <title>沧州 · 南川楼 | 3D 模型</title>
@@ -259,7 +261,7 @@ const loading = document.getElementById('loading');
 const hint = document.getElementById('hint');
 
 new GLTFLoader().load(
-  './assets/nanchuanlou.glb',
+  './assets/nanchuanlou.glb?v=20261227c',
   (gltf) => {
     const model = gltf.scene;
     scene.add(model);
